@@ -1,0 +1,18 @@
+function addr(x,tags=P.tags,inst){x=String(x).trim().replace(/^%/,'');if(x[0]=='#')return((inst||'')+'.'+x.slice(1)).toUpperCase();const t=tags.find(t=>t[0].toLowerCase()==x.toLowerCase());return(t?t[1]:x).trim().toUpperCase()}
+const find=(p,n)=>p.blocks.find(b=>b.name==n),varsOf=(p,d)=>expand(p,rawVars(p,d));
+const CMP=/^(.+?)(>=|<=|==|<>|>|<)\s*(-?\d+(?:\.\d+)?)$/;
+function read(x,tags,inst){const m=x.match(CMP);if(!m)return!!mem[addr(x,tags,inst)];const a=mem[addr(m[1],tags,inst)]||0,b=+m[3];return{'>':a>b,'<':a<b,'>=':a>=b,'<=':a<=b,'==':a==b,'<>':a!=b}[m[2]]}
+const val=(x,inst)=>x!==''&&!isNaN(x)?+x:mem[addr(x,prog.tags,inst)]||0;
+function typ(x,blk){const named=(l,n)=>l.find(v=>v[0].toUpperCase()==n)?.[2];if(x.trim()[0]=='#')return/^FB/.test(blk.name)?named(varsOf(P,blk),x.trim().slice(1).toUpperCase()):0;const a=addr(x),m=a.match(/^(DB\d+)\.(.+)$/);if(m)return named(varsOf(P,find(P,m[1])),m[2]);return/^[IQM]\d+\.[0-7]$/.test(a)?'BOOL':/^[IQM]W\d+$/.test(a)?'INT':/^MD\d+$/.test(a)?'REAL':/^T\d+$/.test(a)?'TIMER':/^C\d+$/.test(a)?'COUNTER':0}
+function parseSCL(src,p){const tk=src.replace(/\/\/.*|\(\*[\s\S]*?\*\)/g,'').match(/:=|<>|<=|>=|\d+(?:\.\d+(?!\.))?|%?#?[A-Za-z_][\w.]*(?:\[\d+\][\w.]*)*|\S/g)||[];let i=0,loops=0;
+const is=w=>(tk[i]||'').toUpperCase()==w&&++i,need=w=>{if(!is(w))throw Error(`expected ${w} near "${tk[i]||'end'}"`)};
+function ref(w){const n=(tk[i++]||'').replace(/^%/,''),a=addr(n,p.tags),m=a.match(/^(DB\d+)\.(.+)$/),ok=/^([IQM]\d+\.[0-7]|[IQM]W\d+|MD\d+)$/.test(a)||m&&varsOf(p,find(p,m[1])).some(v=>v[0].toUpperCase()==m[2]);if(!ok)throw Error(`unknown operand "${n}"`);if(w&&a[0]=='I')throw Error('cannot write input '+n);
+const word=/^[IQM]W/.test(a)||m&&varsOf(p,find(p,m[1])).find(v=>v[0].toUpperCase()==m[2])[2]=='INT';const real=/^MD/.test(a)||!!m&&varsOf(p,find(p,m[1])).find(v=>v[0].toUpperCase()==m[2])[2]=='REAL';const get=()=>mem[a]||0;get.r=real;return{get,set:v=>mem[a]=real?+(+v).toFixed(4)||0:word?Math.max(-32768,Math.min(32767,Math.trunc(v)||0)):!!v}}
+const levels=[['OR','XOR'],['AND','&'],['=','<>','<','>','<=','>='],['+','-'],['*','/','MOD']],F={OR:(a,b)=>!!(a||b),XOR:(a,b)=>!a!=!b,AND:(a,b)=>!!(a&&b),'&':(a,b)=>!!(a&&b),'=':(a,b)=>+a==+b,'<>':(a,b)=>+a!=+b,'<':(a,b)=>a<b,'>':(a,b)=>a>b,'<=':(a,b)=>a<=b,'>=':(a,b)=>a>=b,'+':(a,b)=>+a+ +b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>b?a/b:0,MOD:(a,b)=>b?a%b:0};
+function expr(l=0){if(l==5){if(is('NOT')){const x=expr(5);return()=>!x()}if(is('-')){const x=expr(5);return()=>-x()}if(is('(')){const x=expr();need(')');return x}if(/^\d+(\.\d+)?$/.test(tk[i])){const w=tk[i++],f=()=>+w;f.r=w.includes('.');return f}if(is('TRUE'))return()=>true;if(is('FALSE'))return()=>false;return ref().get}
+let x=expr(l+1);for(;;){const op=(tk[i]||'').toUpperCase();if(!levels[l].includes(op))return x;i++;const a=x,b=expr(l+1);x=op=='/'&&!(a.r||b.r)?()=>Math.trunc(F['/'](a(),b())):()=>F[op](a(),b());x.r=a.r||b.r}}
+function block_(ends){const list=[];while(i<tk.length&&!ends.includes(tk[i].toUpperCase()))list.push(stmt());return()=>list.forEach(f=>f())}
+function stmt(){if(is('IF')){const arms=[];let other;do{const c=expr();need('THEN');arms.push([c,block_(['ELSIF','ELSE','END_IF'])])}while(is('ELSIF'));if(is('ELSE'))other=block_(['END_IF']);need('END_IF');need(';');return()=>{const a=arms.find(a=>a[0]());a?a[1]():other&&other()}}
+if(is('FOR')){const v=ref(1);need(':=');const a=expr();need('TO');const b=expr();need('DO');const body=block_(['END_FOR']);need('END_FOR');need(';');return()=>{for(let n=a(),end=b();n<=end&&loops++<10000;n++){v.set(n);body()}}}
+const v=ref(1);need(':=');const x=expr();need(';');return()=>v.set(x())}
+const main=block_([]);return()=>{loops=0;main()}}

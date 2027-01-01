@@ -1,6 +1,6 @@
 # PLC Studio
 
-A browser-based PLC programming trainer and simulator. It runs from one file, offline, with no build step.
+A browser-based PLC programming trainer and simulator. It runs offline in the browser with no build step.
 
 **Training use only.** It does not connect to real hardware. Never use it for machinery or safety functions.
 
@@ -13,9 +13,26 @@ A browser-based PLC programming trainer and simulator. It runs from one file, of
 - HMI screen editor with object library, alarms and SIM View
 - `.pj` project files, motor and tank process models, light and dark themes
 
+## Files
+- `index.html`: page layout and dialogs
+- `css/styles.css`: all styling and themes
+- `js/core.js`: demo project, saved state and undo
+- `js/language.js`: addresses and the SCL parser
+- `js/runtime.js`: compile, scan cycle and CPU states
+- `js/editor.js`: LAD, FBD, STL and project tree
+- `js/actions.js`: commands, mouse and keyboard
+- `js/hmi.js`: HMI editor and simulation
+- `js/device.js`: device configuration
+- `js/tools.js`: force, watch tables, math and data types
+- `js/start.js`: start screen and block dialogs
+
+The scripts share one global scope, so keep their order in `index.html`.
+
+Developed by Padmalochan Jena.
+
 ## Use
 Open `index.html` in a current browser, or install the Windows desktop app.
-**Download** (Ctrl+L), press **Run**, then **Go online** (Ctrl+K). Projects are
+**Download** (Ctrl+L), press **Start CPU**, then **Go online** (Ctrl+K). Projects are
 autosaved on the computer; use **Save** to keep a portable `.pj` file.
 
 ## Windows desktop app
