@@ -7,6 +7,7 @@ if((k=='new'||k=='demo')&&saved()&&ask!=k){ask=k;b.querySelector('span').textCon
 if(k=='new'||(k=='demo'&&saved())){act(k);act(k);$('#msg').textContent=k=='new'?'New project ready. Click a wire in Network 1, then add an instruction.':'Demo loaded. Follow the three steps above.'}
 dlg.close()});
 $('#open').addEventListener('change',()=>dlg.close());show()}
+{const io=$('#io'),deco=()=>io.querySelectorAll('[data-in]').forEach(c=>{const a=c.dataset.in,l=c.parentNode;let s=l.querySelector('small');if(!s)l.append(s=document.createElement('small'));s.textContent=P.tags.find(t=>t[1]==a)?.[0]||'';l.parentNode.querySelector('button')?.setAttribute('aria-label','Push '+a)});new MutationObserver(deco).observe(io,{childList:true});document.addEventListener('change',deco);deco()}
 function askDelete(name){const d=$('#db'),b=find(P,name);d.dataset.name=name;$('#dbh').textContent='Delete block '+name+'?';$('#dbm').textContent=(b.desc?b.desc+'. ':'')+'This removes its logic and variables. Calls to '+name+' will no longer compile.';$('#dbl').textContent='Type '+name+' to confirm';$('#dbn').value='';$('#dbok').disabled=true;d.showModal();$('#dbn').focus()}
 {const nb=$('#nb'),del=$('#db'),t=$('#nbt'),n=$('#nbn');
 for(const d of[nb,del])for(const ev of['change','input','keydown'])d.addEventListener(ev,e=>e.stopPropagation());
