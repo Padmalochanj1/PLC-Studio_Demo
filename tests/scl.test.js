@@ -1,0 +1,11 @@
+const vm=require('vm'),fs=require('fs'),test=require('node:test'),assert=require('assert');
+const fb={name:'FB9',vars:[['Go','IN','BOOL','0'],['N','STAT','INT','0']]};
+const x={P:{tags:[],blocks:[fb]},mem:{},expand:(p,v)=>v,rawVars:(p,d)=>d.vars||[]};
+vm.createContext(x);vm.runInContext(fs.readFileSync(__dirname+'/../js/language.js','utf8'),x);
+const run=(src,inst='')=>{x.src=src;x.b=fb;vm.runInContext(`sinst='${inst}';parseSCL(src,P,b)()`,x)};
+test('FB instances keep separate data',()=>{x.mem['DB1.GO']=true;for(const d of['DB1','DB1','DB2'])run('IF #Go THEN #N := #N + 1; END_IF;',d);assert.equal(x.mem['DB1.N'],2);assert.equal(x.mem['DB2.N']||0,0)});
+test('CASE',()=>{for(const[v,w]of[[1,10],[5,20],[-1,30]]){x.mem.MW0=v;run('CASE MW0 OF 1: MW2 := 10; 2, 4..6: MW2 := 20; ELSE MW2 := 30; END_CASE;');assert.equal(x.mem.MW2,w)}});
+test('loops',()=>{run('MW0 := 0; WHILE MW0 < 3 DO MW0 := MW0 + 1; END_WHILE; REPEAT MW0 := MW0 + 1; UNTIL MW0 >= 5 END_REPEAT; FOR MW2 := 3 TO 1 BY -1 DO MW0 := MW0 + MW2; END_FOR;');assert.equal(x.mem.MW0,11)});
+test('runaway loop faults',()=>assert.throws(()=>run('WHILE TRUE DO MW0 := 1; END_WHILE;'),/loop limit/));
+test('SFC parallel branch splits and joins',()=>{const s='SFC STEP A; STEP B: M1.0; STEP C: M1.1; TRANS A -> B, C WHEN M0.0; TRANS B, C -> A WHEN M0.1;';const on=()=>[!!x.mem['M1.0'],!!x.mem['M1.1']];
+run(s);assert.deepEqual(on(),[false,false]);x.mem['M0.0']=true;run(s);assert.deepEqual(on(),[true,true]);x.mem['M0.0']=false;x.mem['M0.1']=true;run(s);assert.deepEqual(on(),[false,false])});
